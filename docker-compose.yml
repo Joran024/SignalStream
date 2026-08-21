@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: signalstream
+      POSTGRES_USER: signalstream
+      POSTGRES_PASSWORD: signalstream
+    ports:
+      - "5433:5432"
+    volumes:
+      - signalstream_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signalstream -d signalstream"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+asyncpg://signalstream:signalstream@postgres:5432/signalstream
+      REDIS_URL: redis://redis:6379/0
+      API_KEY: signalstream-local-key
+      RATE_LIMIT_PER_MINUTE: 120
+    ports:
+      - "8010:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  signalstream_pg:
